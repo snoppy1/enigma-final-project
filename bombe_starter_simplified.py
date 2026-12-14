@@ -49,7 +49,18 @@ def crib_alignments(ciphertext: str, crib: str) -> list[int]:
     # TODO 1: Slide the crib over the ciphertext. Discard every offset
     # with any plaintext/ciphertext letter collision (Enigma never
     # enciphers a letter to itself). Return sorted zero-based offsets.
-    raise NotImplementedError('TODO 1: crib_alignments')
+    ciphertext = normalize(ciphertext)
+    crib = normalize(crib)
+    result = []
+    for offset in range(len(ciphertext) - len(crib) + 1):
+        collision = False
+        for j in range(len(crib)):
+            if crib[j] == ciphertext[offset + j]:
+                collision = True
+                break
+        if not collision:
+            result.append(offset)
+    return result
 
 
 class CribMenu:
@@ -89,12 +100,21 @@ class CribMenu:
     def degrees(self) -> dict[str, int]:
         """Count incident edges; a repeated letter may make a useful test letter."""
         # TODO 2: Return the incident edge count for each letter.
-        raise NotImplementedError('TODO 2: CribMenu.degrees')
+        counts = {}
+        for index, plain, cipher in self._edges:
+            counts[plain] = counts.get(plain, 0) + 1
+            counts[cipher] = counts.get(cipher, 0) + 1
+        return counts
 
     def suggested_test_letter(self) -> str:
         """Choose a frequently occurring letter in the menu (ties alphabetical)."""
         # TODO 2: Prefer the highest-degree letter; alphabetically on ties.
-        raise NotImplementedError('TODO 2: suggested_test_letter')
+        counts = self.degrees()
+        best = None
+        for letter in sorted(counts):  # alphabetical, so the first one wins ties
+            if best is None or counts[letter] > counts[best]:
+                best = letter
+        return best
 
 
 def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -> list[tuple[int, ...]]:
@@ -169,7 +189,22 @@ class BombeSimulator:
         # Decrypt from index 0, since stepping before the crib still matters.
         # Return ALL matches as (order_tuple, windows, offset), in exploration
         # order, not just the first match.
-        raise NotImplementedError('TODO 3: search_no_plugboard')
+        if orders is None:
+            orders = list(permutations(('I', 'II', 'III')))
+        if offsets is None:
+            offsets = self.alignments()
+        if positions is None:
+            positions = [''.join(w) for w in product(ALPHABET, repeat=3)]
+        matches = []
+        for order in orders:
+            for windows in positions:
+                # fresh machine for every trial, always starting at index 0
+                machine = make_machine(positions=windows, order=order, pairs=())
+                decoded = machine.process_text(self._ciphertext)
+                for offset in offsets:
+                    if decoded[offset:offset + len(self._crib)] == self._crib:
+                        matches.append((tuple(order), windows.upper(), offset))
+        return matches
 
     def propagate(self, menu: CribMenu, order: tuple[str, str, str], positions: str,
                   test_letter: str, guessed_partner: str, max_pairs: int = 10) -> dict:
