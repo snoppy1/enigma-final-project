@@ -31,3 +31,15 @@ python -m doctest enigma.py                              # doctest examples
 - Only rotors I, II, III and reflector B are included.
 - Letters A-Z only; spaces, digits and punctuation are discarded.
 - No GUI, no Bombe / codebreaking in phase 1.
+
+## Phase 2 (Bombe simulator)
+- `bombe_starter_simplified.py` - crib alignment, crib menu, exhaustive search without plugboard, plugboard constraint propagation, candidate checker
+- `test_bombe_public_simplified.py` - public tests, `test_bombe_student.py` - my own tests
+- `phase2_intercepts_simplified.txt` - the two classroom intercepts
+- `phase2_results.md` - short report with the results for both intercepts
+
+```
+python -m unittest -v test_bombe_public_simplified.py test_bombe_student.py
+python bombe_starter_simplified.py
+```
+It needs the completed phase 1 `enigma_starter_simplified.py` in the same folder. Stops from the Bombe part are only partial hypotheses, not proven keys.
