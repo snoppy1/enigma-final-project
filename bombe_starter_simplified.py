@@ -130,7 +130,34 @@ def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -
     #   * for every contact x=0..25, calculate rotor-only transformation
     #     R_i(x) using forward rotor trip, reflector, backward rotor trip
     # Return a list of length last_index+1, each a tuple of 26 indices.
-    raise NotImplementedError('TODO 4: _core_tables')
+    rotors = []
+    for name, letter in zip(order, positions):
+        wiring, notch = ROTOR_SPECS[name]
+        rotors.append(Rotor(name, wiring, notch, position=letter))
+    left, middle, right = rotors
+    reflector = Reflector(REFLECTOR_B)
+    tables = []
+    for i in range(last_index + 1):
+        # read the notch states before any rotor moves
+        right_at_notch = right.at_notch
+        middle_at_notch = middle.at_notch
+        if middle_at_notch:
+            left.advance()
+        if right_at_notch or middle_at_notch:
+            middle.advance()
+        right.advance()
+        table = []
+        for x in range(26):
+            signal = right.forward(x)
+            signal = middle.forward(signal)
+            signal = left.forward(signal)
+            signal = reflector.reflect(signal)
+            signal = left.backward(signal)
+            signal = middle.backward(signal)
+            signal = right.backward(signal)
+            table.append(signal)
+        tables.append(tuple(table))
+    return tables
 
 
 def _assign(mapping: dict[str, str], a: str, b: str) -> bool:
@@ -225,7 +252,47 @@ class BombeSimulator:
         # ValueError. Reject > max_pairs nontrivial swaps.
         # Return partial mapping, pair list, fixed letters, and counts of
         # checked / unresolved menu edges (see instructor specification).
-        raise NotImplementedError('TODO 5: BombeSimulator.propagate')
+        order = tuple(order)
+        positions = positions.upper()
+        last_index = max(index for index, p, c in menu.edges)
+        tables = _core_tables(order, positions, last_index)
+        mapping = {}
+        _assign(mapping, test_letter, guessed_partner)
+        if _pair_count(mapping) > max_pairs:
+            raise ValueError('Too many plugboard pairs')
+        changed = True
+        while changed:
+            changed = False
+            for index, plain, cipher in menu.edges:
+                table = tables[index]
+                # S(C_i) = R_i(S(P_i)), and R_i is its own inverse
+                if plain in mapping:
+                    other = ALPHABET[table[ALPHABET.index(mapping[plain])]]
+                    if _assign(mapping, cipher, other):
+                        changed = True
+                if cipher in mapping:
+                    other = ALPHABET[table[ALPHABET.index(mapping[cipher])]]
+                    if _assign(mapping, plain, other):
+                        changed = True
+                if _pair_count(mapping) > max_pairs:
+                    raise ValueError('Too many plugboard pairs')
+        checked = 0
+        for index, plain, cipher in menu.edges:
+            if plain in mapping and cipher in mapping:
+                checked += 1
+        pairs = tuple(sorted(a + b for a, b in mapping.items() if a < b))
+        fixed = tuple(sorted(a for a, b in mapping.items() if a == b))
+        return {
+            'order': order,
+            'positions': positions,
+            'test_letter': test_letter,
+            'guessed_partner': guessed_partner,
+            'mapping': dict(mapping),
+            'pairs': pairs,
+            'fixed_letters': fixed,
+            'checked_edges': checked,
+            'unresolved_edges': len(menu.edges) - checked,
+        }
 
     def run_menu(self, menu: CribMenu, order: tuple[str, str, str],
                  positions_to_try, test_letter: str | None = None,
